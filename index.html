@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marikahoot ❤️</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Georgia', 'Trebuchet MS', sans-serif;
+    background: #ffffff;
+    color: #7a1020;
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .app { width: 100%; max-width: 900px; }
+
+  h1.title {
+    text-align: center;
+    color: #ff6f91;
+    font-size: 40px;
+    letter-spacing: 2px;
+    font-variant: small-caps;
+    margin-bottom: 4px;
+  }
+  .subtitle { text-align:center; color:#ff8fa3; font-style: italic; margin-bottom: 24px; }
+
+  .choice-row {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 30px;
+  }
+  .big-btn {
+    background: #c8102e;
+    color: white;
+    border: none;
+    border-radius: 14px;
+    padding: 22px 30px;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    min-width: 220px;
+  }
+  .big-btn.secondary { background: #ff8fa3; }
+  .big-btn:hover { filter: brightness(1.08); }
+
+  input[type=text] {
+    width: 100%;
+    padding: 14px;
+    font-size: 18px;
+    border: 2px solid #c8102e;
+    border-radius: 10px;
+    margin-bottom: 14px;
+  }
+
+  .card {
+    border: 3px solid #c8102e;
+    border-radius: 18px;
+    padding: 24px;
+    position: relative;
+    background: #fff;
+  }
+
+  .qbox {
+    text-align: center;
+    font-size: 24px;
+    font-weight: bold;
+    color: #7a1020;
+    margin-bottom: 22px;
+  }
+
+  .answers-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .answer-btn {
+    padding: 26px 14px;
+    border-radius: 12px;
+    border: none;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    text-align: left;
+  }
+  .a0 { background: #c8102e; }
+  .a1 { background: #ff6f91; }
+  .a2 { background: #a8324a; }
+  .a3 { background: #ff8fa3; }
+  .answer-btn:disabled { opacity: 0.6; cursor: default; }
+  .answer-btn.chosen { outline: 4px solid #7a1020; }
+
+  .bar-wrap { margin: 10px 0; }
+  .bar-label { font-size: 14px; font-weight: bold; margin-bottom: 4px; }
+  .bar-bg { background: #ffe4e9; border-radius: 8px; overflow: hidden; height: 26px; }
+  .bar-fill { height: 100%; background: #c8102e; transition: width .4s ease; }
+
+  .controls { display:flex; gap:10px; justify-content:center; margin-top: 22px; flex-wrap: wrap; }
+
+  .qr-box { text-align:center; margin-top: 20px; }
+  #qrcode { display:inline-block; padding:10px; background:white; border:2px solid #c8102e; border-radius: 12px; }
+
+  .waiting { text-align:center; font-size: 20px; margin-top: 40px; color:#a8324a; }
+
+  .qnum { text-align:center; color:#ff8fa3; font-weight:bold; margin-bottom:6px; }
+
+  .heart-icon {
+    width: 26px; height: 26px; background:#c8102e; transform: rotate(-45deg);
+    position: relative; display:inline-block; margin: 0 6px -4px 0;
+  }
+  .heart-icon::before, .heart-icon::after {
+    content:""; position:absolute; width:26px; height:26px; background:#c8102e; border-radius:50%;
+  }
+  .heart-icon::before { top:-13px; left:0; }
+  .heart-icon::after { top:0; left:13px; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+const QUESTIONS = [
+  {q:"¿Con quién se desvirgó Marina?", a:["Con su ex","No lo sabe","Con un pepino","Con su vecino"]},
+  {q:"¿Qué personalidades ha tenido Marina?", a:["Choni, emo, rockera","Choni, rockera, pija","Choni, pija, emo","Choni, perrofla, pija"]},
+  {q:"¿Dónde mordió Coco a Marina el verano pasado?", a:["Ceja","Barbilla","Ojo","Nariz"]},
+  {q:"¿Cuántas veces ha estado ingresada Marina? (Hospi de día + ingresos)", a:["4","3","5","2"]},
+  {q:"Marina nunca…", a:["se enfada","llora en público","llega tarde","conduce cuando bebe"]},
+  {q:"¿De qué color no ha llevado el pelo Marina?", a:["Rojo","Rosa","Platino","Azul"]},
+  {q:"Estado civil de Marina", a:["No sabe con quién va a follar hoy","En una relación tóxica","No me toques ni con un palo","Confusa con su sexualidad"]},
+  {q:"¿Cuál es el color favorito de Marina?", a:["Azul","Rojo","Rosa","Negro"]},
+  {q:"¿A quién llamaría Marina primero en una emergencia?", a:["Grupo de familia","Nico","112","Ruth"]},
+  {q:"¿Cuántos años cumple Marina?", a:["25 - porque a los 25 decidió que esa edad le quedaba bien para siempre","29+2 - porque pasar del 29 le costó tanto que necesitó dos intentos","30+1 - porque los 30 no se celebraron como es debido, tocaba revancha","31 - porque ya somos adultos y para qué complicarse"]}
+];
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA0ZiB6hgZDw67CqCaZbzgIBUaCOH1ut-Q",
+  authDomain: "marikahoot-33662.firebaseapp.com",
+  databaseURL: "https://marikahoot-33662-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "marikahoot-33662",
+  storageBucket: "marikahoot-33662.firebasestorage.app",
+  messagingSenderId: "524890368814",
+  appId: "1:524890368814:web:98a0348502551f7cfea8bf"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const app = document.getElementById('app');
+let playerName = null;
+let pollTimer = null;
+
+function sanitizeKey(str) {
+  return str.replace(/[.#$\[\]\/]/g, '_');
+}
+
+async function getState() {
+  try {
+    const snap = await db.ref('state').get();
+    return snap.exists() ? snap.val() : {started:false, qIndex:0, revealed:false};
+  } catch (e) { return {started:false, qIndex:0, revealed:false}; }
+}
+async function setState(s) {
+  try { await db.ref('state').set(s); } catch(e) {}
+}
+async function getVotes(qIndex) {
+  try {
+    const snap = await db.ref('votes_q' + qIndex).get();
+    return snap.exists() ? snap.val() : {};
+  } catch (e) { return {}; }
+}
+async function setVotes(qIndex, votes) {
+  try { await db.ref('votes_q' + qIndex).set(votes); } catch(e) {}
+}
+
+function renderStart() {
+  clearInterval(pollTimer);
+  app.innerHTML = `
+    <h1 class="title">Marikahoot</h1>
+    <div class="subtitle">Escanea, elige y ¡a votar!</div>
+    <div class="choice-row">
+      <button class="big-btn" onclick="goHost()">Soy la anfitriona<br><small>(pantalla grande)</small></button>
+      <button class="big-btn secondary" onclick="goPlayerName()">Soy jugador/a<br><small>(desde el móvil)</small></button>
+    </div>
+  `;
+}
+
+function goPlayerName() {
+  app.innerHTML = `
+    <div class="card">
+      <div class="qbox"><span class="heart-icon"></span>Únete a la partida</div>
+      <input type="text" id="nameInput" placeholder="Tu nombre" />
+      <div class="choice-row" style="margin-top:0;">
+        <button class="big-btn" onclick="joinGame()">Entrar</button>
+      </div>
+    </div>
+  `;
+}
+
+function joinGame() {
+  const val = document.getElementById('nameInput').value.trim();
+  if (!val) return;
+  playerName = sanitizeKey(val) + '_' + Math.random().toString(36).slice(2,7);
+  renderPlayerLoop();
+}
+
+async function renderPlayerLoop() {
+  clearInterval(pollTimer);
+  await renderPlayerFrame();
+  pollTimer = setInterval(renderPlayerFrame, 1500);
+}
+
+let lastVotedQ = -1;
+
+async function renderPlayerFrame() {
+  const state = await getState();
+  if (!state.started) {
+    app.innerHTML = `<div class="waiting"><span class="heart-icon"></span>Esperando a que la anfitriona empiece la partida...</div>`;
+    return;
+  }
+  const q = QUESTIONS[state.qIndex];
+  const votes = await getVotes(state.qIndex);
+  const alreadyVoted = playerName in votes;
+
+  if (state.revealed) {
+    app.innerHTML = `<div class="waiting">¡Voto registrado! Mira los resultados en la pantalla grande ❤️</div>`;
+    return;
+  }
+
+  app.innerHTML = `
+    <div class="qnum">Pregunta ${state.qIndex+1} / ${QUESTIONS.length}</div>
+    <div class="card">
+      <div class="qbox">${q.q}</div>
+      <div class="answers-grid">
+        ${q.a.map((txt,i)=>`
+          <button class="answer-btn a${i} ${alreadyVoted && votes[playerName]===i ? 'chosen':''}"
+            ${alreadyVoted ? 'disabled':''}
+            onclick="vote(${state.qIndex}, ${i})">${txt}</button>
+        `).join('')}
+      </div>
+      ${alreadyVoted ? '<div class="waiting" style="margin-top:16px;">Voto enviado, esperando al resto...</div>' : ''}
+    </div>
+  `;
+}
+
+async function vote(qIndex, answerIndex) {
+  if (!playerName) return;
+  const votes = await getVotes(qIndex);
+  if (playerName in votes) return;
+  votes[playerName] = answerIndex;
+  await setVotes(qIndex, votes);
+  renderPlayerFrame();
+}
+
+function goHost() {
+  clearInterval(pollTimer);
+  renderHostFrame();
+  pollTimer = setInterval(renderHostFrame, 1500);
+}
+
+async function renderHostFrame() {
+  const state = await getState();
+
+  if (!state.started) {
+    app.innerHTML = `
+      <h1 class="title">Marikahoot</h1>
+      <div class="subtitle">Escanea el código para unirte desde el móvil</div>
+      <div class="qr-box"><div id="qrcode"></div></div>
+      <div class="controls">
+        <button class="big-btn" onclick="startGame()">Empezar partida</button>
+      </div>
+    `;
+    setTimeout(()=>{
+      const el = document.getElementById('qrcode');
+      if (el && window.QRCode) {
+        el.innerHTML = '';
+        new QRCode(el, { text: window.location.href, width: 220, height: 220, colorDark:"#c8102e", colorLight:"#ffffff" });
+      }
+    }, 50);
+    return;
+  }
+
+  const q = QUESTIONS[state.qIndex];
+  const votes = await getVotes(state.qIndex);
+  const counts = [0,0,0,0];
+  Object.values(votes).forEach(i => { if (typeof i === 'number') counts[i]++; });
+  const total = counts.reduce((a,b)=>a+b,0) || 1;
+
+  app.innerHTML = `
+    <div class="qnum">Pregunta ${state.qIndex+1} / ${QUESTIONS.length}</div>
+    <div class="card">
+      <div class="qbox">${q.q}</div>
+      ${state.revealed ? `
+        ${q.a.map((txt,i)=>`
+          <div class="bar-wrap">
+            <div class="bar-label">${txt} — ${counts[i]} voto(s)</div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${(counts[i]/total*100).toFixed(0)}%"></div></div>
+          </div>
+        `).join('')}
+      ` : `
+        <div class="answers-grid">
+          ${q.a.map((txt,i)=>`<div class="answer-btn a${i}">${txt}</div>`).join('')}
+        </div>
+        <div class="waiting">Votos recibidos: ${total > 0 && counts.reduce((a,b)=>a+b,0) ? counts.reduce((a,b)=>a+b,0) : 0}</div>
+      `}
+      <div class="controls">
+        ${!state.revealed ? `<button class="big-btn" onclick="revealResults()">Mostrar resultados</button>` : ''}
+        ${state.qIndex < QUESTIONS.length - 1 ? `<button class="big-btn secondary" onclick="nextQuestion()">Siguiente pregunta</button>` : `<div class="waiting">¡Última pregunta! ❤️</div>`}
+        <button class="big-btn secondary" onclick="resetGame()">Reiniciar</button>
+      </div>
+    </div>
+  `;
+}
+
+async function startGame() {
+  await setState({started:true, qIndex:0, revealed:false});
+  renderHostFrame();
+}
+async function revealResults() {
+  const s = await getState();
+  s.revealed = true;
+  await setState(s);
+  renderHostFrame();
+}
+async function nextQuestion() {
+  const s = await getState();
+  s.qIndex++;
+  s.revealed = false;
+  await setState(s);
+  renderHostFrame();
+}
+async function resetGame() {
+  await setState({started:false, qIndex:0, revealed:false});
+  renderHostFrame();
+}
+
+renderStart();
+</script>
+</body>
+</html>
